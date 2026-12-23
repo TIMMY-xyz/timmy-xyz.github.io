@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anki Review Load Calculator &amp; Plain-Text TSV Deck Builder</title>
+  <meta name="description" content="Calculate how many daily Anki flashcard reviews pile up before an exam using SM-2 intervals, and convert plain-text or Markdown Q&amp;A notes into an importable Anki TSV file in your browser.">
+  <link rel="canonical" href="https://timmy-xyz.github.io/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Anki Review Load Calculator &amp; Plain-Text TSV Deck Builder">
+  <meta property="og:description" content="Simulate daily SM-2 flashcard review pile-up before an exam and convert plain-text notes into an importable Anki TSV file. Open source, runs locally in your browser.">
+  <meta property="og:url" content="https://timmy-xyz.github.io/">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Anki Review Load Calculator and Plain-Text TSV Deck Builder",
+    "url": "https://timmy-xyz.github.io/",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Any",
+    "isAccessibleForFree": true,
+    "license": "https://opensource.org/licenses/MIT",
+    "description": "Browser-based SM-2 daily flashcard review load simulator and plain-text to Anki TSV converter with zero server uploads.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --paper: #f7f6f3;
+      --paper-subtle: #efede8;
+      --card: #ffffff;
+      --ink: #161615;
+      --ink-soft: #4e4d49;
+      --ink-faint: #76746e;
+      --rule: #e3e1db;
+      --rule-strong: #cbc8bf;
+      --accent: #0064c8;
+      --accent-hover: #004f9e;
+      --accent-soft: #e8f1fb;
+      --amber: #b85d00;
+      --amber-bar: #d97706;
+      --teal-bar: #0f766e;
+      --blue-bar: #1d4ed8;
+      --danger: #b42318;
+      --danger-bg: #fef3f2;
+      --radius: 10px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    a:hover {
+      color: var(--accent-hover);
+    }
+
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    header.site-head {
+      border-bottom: 1px solid var(--rule);
+      background: var(--card);
+    }
+
+    .head-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 0;
+    }
+
+    .brand {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--ink);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+    }
+
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      font-size: 0.88rem;
+    }
+
+    .nav-links a {
+      color: var(--ink-soft);
+      text-decoration: none;
+    }
+
+    .nav-links a:hover {
+      color: var(--ink);
+      text-decoration: underline;
+    }
+
+    main {
+      padding: 36px 0 64px;
+    }
+
+    .intro-block {
+      max-width: 720px;
+      margin-bottom: 32px;
+    }
+
+    h1 {
+      font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+      line-height: 1.16;
+      letter-spacing: -0.025em;
+      font-weight: 650;
+      margin: 0 0 12px;
+    }
+
+    .lede {
+      font-size: 1.05rem;
+      color: var(--ink-soft);
+      margin: 0;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 28px;
+    }
+
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    h2 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      margin: 0;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .btn-chip {
+      background: var(--paper);
+      border: 1px solid var(--rule-strong);
+      color: var(--ink);
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      transition: background 120ms ease, border-color 120ms ease, transform 80ms ease;
+    }
+
+    .btn-chip:hover {
+      background: var(--paper-subtle);
+      border-color: var(--ink-soft);
+    }
+
+    .btn-chip:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border: 1px solid var(--accent);
+      color: #ffffff;
+      padding: 9px 16px;
+      border-radius: 7px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: background 120ms ease, transform 80ms ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .btn-secondary {
+      background: var(--card);
+      border: 1px solid var(--rule-strong);
+      color: var(--ink);
+      padding: 9px 14px;
+      border-radius: 7px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      transition: background 120ms ease, border-color 120ms ease, transform 80ms ease;
+    }
+
+    .btn-secondary:hover {
+      background: var(--paper);
+      border-color: var(--ink-soft);
+    }
+
+    .btn-secondary:active {
+      transform: translateY(1px);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .control-box {
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .control-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 0.86rem;
+      margin-bottom: 8px;
+    }
+
+    .control-top label {
+      font-weight: 500;
+      color: var(--ink-soft);
+    }
+
+    .control-val {
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      margin: 0;
+    }
+
+    .taper-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      background: var(--accent-soft);
+      border: 1px solid #c6def7;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      font-size: 0.9rem;
+    }
+
+    .taper-label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    .taper-label input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+    }
+
+    .taper-note {
+      color: var(--ink-soft);
+      font-size: 0.84rem;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .kpi-card {
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      padding: 14px;
+      background: var(--card);
+    }
+
+    .kpi-title {
+      font-size: 0.8rem;
+      color: var(--ink-faint);
+      margin: 0 0 4px;
+    }
+
+    .kpi-num {
+      font-size: 1.45rem;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+      margin: 4px 0 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart-box {
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      padding: 16px;
+      background: var(--paper);
+    }
+
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 0.84rem;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      color: var(--ink-soft);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .inspect-readout {
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+      color: var(--ink);
+    }
+
+    svg#loadChart {
+      width: 100%;
+      height: 230px;
+      display: block;
+      overflow: visible;
+    }
+
+    .warn-banner {
+      margin-top: 14px;
+      padding: 11px 14px;
+      border-radius: 7px;
+      border: 1px solid #f5c2c0;
+      background: var(--danger-bg);
+      color: var(--danger);
+      font-size: 0.88rem;
+      display: none;
+    }
+
+    .converter-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+
+    @media (min-width: 820px) {
+      .converter-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.86rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--ink);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 230px;
+      padding: 12px;
+      border: 1px solid var(--rule-strong);
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      color: var(--ink);
+      background: var(--paper);
+      resize: vertical;
+    }
+
+    .input-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 10px;
+    }
+
+    input[type="text"] {
+      padding: 8px 11px;
+      border: 1px solid var(--rule-strong);
+      border-radius: 7px;
+      font: inherit;
+      font-size: 0.88rem;
+      background: var(--paper);
+      color: var(--ink);
+      flex: 1;
+      min-width: 170px;
+    }
+
+    .table-scroll {
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      max-height: 265px;
+      overflow-y: auto;
+      background: var(--paper);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      text-align: left;
+    }
+
+    th,
+    td {
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--rule);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--paper-subtle);
+      font-weight: 600;
+      color: var(--ink-soft);
+      position: sticky;
+      top: 0;
+    }
+
+    .type-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: var(--card);
+      border: 1px solid var(--rule-strong);
+      color: var(--ink-soft);
+    }
+
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .status-msg {
+      font-size: 0.84rem;
+      color: var(--ink-soft);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .prose-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 22px;
+      margin-top: 8px;
+    }
+
+    @media (min-width: 760px) {
+      .prose-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .prose-card {
+      background: var(--card);
+      border: 1px solid var(--rule);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+
+    .prose-card h3 {
+      font-size: 1.05rem;
+      margin: 0 0 10px;
+      font-weight: 600;
+    }
+
+    .prose-card p,
+    .prose-card li {
+      font-size: 0.92rem;
+      color: var(--ink-soft);
+      margin: 0 0 10px;
+    }
+
+    .prose-card ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.84em;
+      background: var(--paper-subtle);
+      padding: 2px 5px;
+      border-radius: 4px;
+      color: var(--ink);
+    }
+
+    footer.site-foot {
+      border-top: 1px solid var(--rule);
+      background: var(--card);
+      padding: 24px 0;
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+    }
+
+    .foot-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-head">
+    <div class="wrap head-inner">
+      <a class="brand" href="https://timmy-xyz.github.io/">Open Study Utilities</a>
+      <nav class="nav-links" aria-label="Page sections">
+        <a href="#load-simulator">SM-2 Load Calculator</a>
+        <a href="#tsv-builder">Anki TSV Converter</a>
+        <a href="#how-it-works">SM-2 Maths &amp; Format</a>
+        <a href="https://github.com/TIMMY-xyz/timmy-xyz.github.io">GitHub Source</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="intro-block">
+      <h1>Anki review load calculator and plain-text TSV deck builder</h1>
+      <p class="lede">
+        Adding 30 new flashcards a day feels light in week one, then builds into more than 220 daily reviews by week five. Use the simulator below to check your daily review pile-up before an exam, and convert plain-text Q&amp;A or Markdown notes into a tab-separated file ready for Anki import.
+      </p>
+    </div>
+
+    <section class="panel" id="load-simulator" aria-labelledby="sim-heading">
+      <div class="panel-head">
+        <h2 id="sim-heading">1. Daily flashcard review pile-up simulator (SM-2)</h2>
+        <div class="presets" role="group" aria-label="Example study schedules">
+          <button type="button" class="btn-chip" data-new="15" data-days="90" data-lapse="12" data-sec="8" data-taper="true">Steady term (15/day, 90d)</button>
+          <button type="button" class="btn-chip" data-new="40" data-days="45" data-lapse="20" data-sec="9" data-taper="false">Exam cram trap (40/day, 45d)</button>
+          <button type="button" class="btn-chip" data-new="10" data-days="120" data-lapse="10" data-sec="7" data-taper="true">Light pace (10/day, 120d)</button>
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <div class="control-box">
+          <div class="control-top">
+            <label for="newPerDay">New cards per day</label>
+            <span class="control-val" id="newPerDayVal">20 cards</span>
+          </div>
+          <input type="range" id="newPerDay" min="5" max="60" step="1" value="20">
+        </div>
+
+        <div class="control-box">
+          <div class="control-top">
+            <label for="daysUntilExam">Days until exam</label>
+            <span class="control-val" id="daysUntilExamVal">60 days</span>
+          </div>
+          <input type="range" id="daysUntilExam" min="14" max="180" step="1" value="60">
+        </div>
+
+        <div class="control-box">
+          <div class="control-top">
+            <label for="lapseRate">Forgot / lapse rate</label>
+            <span class="control-val" id="lapseRateVal">15%</span>
+          </div>
+          <input type="range" id="lapseRate" min="5" max="35" step="1" value="15">
+        </div>
+
+        <div class="control-box">
+          <div class="control-top">
+            <label for="secPerCard">Seconds per card</label>
+            <span class="control-val" id="secPerCardVal">8 sec</span>
+          </div>
+          <input type="range" id="secPerCard" min="4" max="20" step="1" value="8">
+        </div>
+      </div>
+
+      <div class="taper-row">
+        <label class="taper-label" for="taperToggle">
+          <input type="checkbox" id="taperToggle" checked>
+          <span>Stop adding new cards 10 days before the exam</span>
+        </label>
+        <span class="taper-note">Cuts final-week review load by roughly 35% to 45% so you can sit full past papers.</span>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <p class="kpi-title">Peak daily workload</p>
+          <p class="kpi-num" id="kpiPeakCards">0 cards</p>
+          <p class="kpi-sub" id="kpiPeakDay">Day 1</p>
+        </div>
+        <div class="kpi-card">
+          <p class="kpi-title">Peak evening time</p>
+          <p class="kpi-num" id="kpiPeakMin">0 min</p>
+          <p class="kpi-sub" id="kpiAvgMin">Average: 0 min/day</p>
+        </div>
+        <div class="kpi-card">
+          <p class="kpi-title">Total deck learned</p>
+          <p class="kpi-num" id="kpiTotalDeck">0 cards</p>
+          <p class="kpi-sub" id="kpiTotalReps">0 total card reps</p>
+        </div>
+        <div class="kpi-card">
+          <p class="kpi-title">Exam-eve reviews</p>
+          <p class="kpi-num" id="kpiFinalDay">0 cards</p>
+          <p class="kpi-sub" id="kpiFinalMin">0 min on final evening</p>
+        </div>
+      </div>
+
+      <div class="chart-box">
+        <div class="chart-header">
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background: var(--blue-bar)"></span>New cards</span>
+            <span class="legend-item"><span class="swatch" style="background: var(--teal-bar)"></span>Scheduled reviews</span>
+            <span class="legend-item"><span class="swatch" style="background: var(--amber-bar)"></span>Lapsed relearns</span>
+          </div>
+          <div class="inspect-readout" id="chartReadout">Move across the bars to inspect any day.</div>
+        </div>
+        <svg id="loadChart" role="img" aria-label="Stacked bar chart of daily flashcard reviews from day 1 until exam day"></svg>
+      </div>
+
+      <div class="warn-banner" id="overloadBanner"></div>
+    </section>
+
+    <section class="panel" id="tsv-builder" aria-labelledby="tsv-heading">
+      <div class="panel-head">
+        <h2 id="tsv-heading">2. Plain-text and Markdown to Anki TSV converter</h2>
+        <div class="presets">
+          <button type="button" class="btn-chip" id="loadSampleBtn">Load sample GCSE &amp; A-Level cards</button>
+          <button type="button" class="btn-chip" id="clearInputBtn">Clear box</button>
+        </div>
+      </div>
+
+      <div class="converter-grid">
+        <div>
+          <label class="field-label" for="rawNotes">Paste flashcards (`Front :: Back`, `Q: / A:`, `Term - Definition`, or `{{c1::cloze}}`)</label>
+          <textarea id="rawNotes" spellcheck="true" placeholder="Osmosis :: Net movement of water molecules across a partially permeable membrane from higher water potential to lower water potential.&#10;&#10;Q: State Ohm's law for a component at constant temperature.&#10;A: Current is directly proportional to potential difference across the component (V = I x R).&#10;&#10;Mitosis produces {{c1::two genetically identical diploid}} daughter cells."></textarea>
+          <div class="input-row">
+            <label class="field-label" for="deckTag" style="margin:0;">Optional Anki tag:</label>
+            <input type="text" id="deckTag" value="revision::exam-prep" placeholder="e.g. biology::paper-1">
+          </div>
+        </div>
+
+        <div>
+          <span class="field-label">Parsed preview (<span id="cardCountLabel">0 cards</span>)</span>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col" style="width:68px;">Type</th>
+                  <th scope="col">Front / Cloze text</th>
+                  <th scope="col">Back</th>
+                </tr>
+              </thead>
+              <tbody id="previewBody">
+                <tr>
+                  <td colspan="3" style="color:var(--ink-faint);">Paste lines on the left or load the sample set to preview parsed cards.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="action-bar">
+            <button type="button" class="btn-primary" id="downloadTsvBtn">Download Anki .tsv</button>
+            <button type="button" class="btn-secondary" id="copyTsvBtn">Copy TSV</button>
+            <span class="status-msg" id="tsvStatus" aria-live="polite"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="prose-grid" id="how-it-works" aria-label="Methodology and related study resources">
+      <div class="prose-card">
+        <h3>Why daily reviews multiply so quickly</h3>
+        <p>
+          In the SuperMemo SM-2 schedule used by Anki, a new card you answer accurately returns after 1 day, then roughly 3 days, 7 days, 17 days, and 42 days (multiplying each gap by an ease factor near 2.5). Every day you add 25 fresh cards, you are also paying back the 1-day, 3-day, 7-day, and 17-day echoes from earlier weeks at the same time.
+        </p>
+        <p>
+          When you forget a card, its interval resets to 1 day. Raising your lapse rate from 10% to 25% can add 50 to 90 extra relearning reps each evening. If you want to test how single-topic recall drops between reviews, see the <a href="https://studysort.org/tools/forgetting-curve">interactive Ebbinghaus forgetting curve</a> or build a subject schedule with the <a href="https://studysort.org/tools/spaced-repetition-planner">day-by-day spaced repetition planner</a>.
+        </p>
+      </div>
+
+      <div class="prose-card">
+        <h3>Importing the TSV file and preparing raw notes</h3>
+        <ul>
+          <li>Open desktop Anki, click <code>File &gt; Import</code>, and pick the downloaded <code>.tsv</code> file. The file includes Anki header directives (<code>#separator:tab</code> and <code>#tags column:3</code>) so fields map automatically.</li>
+          <li>If you only have messy class paragraphs or lecture slides rather than clean Q&amp;A pairs, paste them into <a href="https://studysort.org/notes">StudySort's browser note organiser</a> to turn raw text into definitions, flashcards, and practice questions with no sign-up.</li>
+          <li>For ready-checked syllabus definitions, interactive science diagrams, and mark-scheme questions across 12 subjects, browse the <a href="https://studysort.org/study-guides">194 free GCSE and A-Level study guides on StudySort</a> or read the <a href="https://studysort.org/compare/quizlet-alternative">comparison of free browser flashcard tools</a>.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap foot-inner">
+      <span>Open-source browser utility (<a href="https://github.com/TIMMY-xyz/timmy-xyz.github.io/blob/main/LICENSE">MIT License</a>). Zero cookies, zero analytics, 100% client-side computation.</span>
+      <span>Built by the maker of <a href="https://studysort.org/">StudySort</a>.</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var BASE_INTERVALS = [1, 3, 7, 17, 42, 105];
+
+      var elNew = document.getElementById("newPerDay");
+      var elDays = document.getElementById("daysUntilExam");
+      var elLapse = document.getElementById("lapseRate");
+      var elSec = document.getElementById("secPerCard");
+      var elTaper = document.getElementById("taperToggle");
+
+      var valNew = document.getElementById("newPerDayVal");
+      var valDays = document.getElementById("daysUntilExamVal");
+      var valLapse = document.getElementById("lapseRateVal");
+      var valSec = document.getElementById("secPerCardVal");
+
+      var kpiPeakCards = document.getElementById("kpiPeakCards");
+      var kpiPeakDay = document.getElementById("kpiPeakDay");
+      var kpiPeakMin = document.getElementById("kpiPeakMin");
+      var kpiAvgMin = document.getElementById("kpiAvgMin");
+      var kpiTotalDeck = document.getElementById("kpiTotalDeck");
+      var kpiTotalReps = document.getElementById("kpiTotalReps");
+      var kpiFinalDay = document.getElementById("kpiFinalDay");
+      var kpiFinalMin = document.getElementById("kpiFinalMin");
+
+      var chartSvg = document.getElementById("loadChart");
+      var chartReadout = document.getElementById("chartReadout");
+      var overloadBanner = document.getElementById("overloadBanner");
+
+      function simulateLoad(newPerDay, totalDays, lapsePct, secPerCard, useTaper) {
+        var lapse = lapsePct / 100;
+        var activeNewDays = useTaper && totalDays > 14 ? totalDays - 10 : totalDays;
+        var dueReviews = new Array(totalDays).fill(0);
+        var dueLapses = new Array(totalDays).fill(0);
+        var daily = [];
+
+        function scheduleCard(fromDay, stage, weight) {
+          if (weight < 0.01 || stage >= BASE_INTERVALS.length) return;
+          var nextDay = fromDay + BASE_INTERVALS[stage];
+          if (nextDay >= totalDays) return;
+
+          var remembered = weight * (1 - lapse);
+          var forgotten = weight * lapse;
+
+          dueReviews[nextDay] += remembered;
+          dueLapses[nextDay] += forgotten;
+
+          scheduleCard(nextDay, stage + 1, remembered);
+          if (nextDay + 1 < totalDays) {
+            dueLapses[nextDay + 1] += forgotten * (1 - lapse);
+            scheduleCard(nextDay + 1, 1, forgotten * (1 - lapse));
+          }
+        }
+
+        for (var d = 0; d < totalDays; d++) {
+          var added = d < activeNewDays ? newPerDay : 0;
+          if (added > 0) {
+            scheduleCard(d, 0, added);
+          }
+          var rev = Math.round(dueReviews[d]);
+          var lap = Math.round(dueLapses[d]);
+          var tot = added + rev + lap;
+          var mins = Math.round((tot * secPerCard) / 60);
+          daily.push({
+            day: d + 1,
+            added: added,
+            reviews: rev,
+            lapses: lap,
+            total: tot,
+            minutes: mins
+          });
+        }
+        return daily;
+      }
+
+      function renderSimulation() {
+        var newPerDay = parseInt(elNew.value, 10);
+        var totalDays = parseInt(elDays.value, 10);
+        var lapsePct = parseInt(elLapse.value, 10);
+        var secPerCard = parseInt(elSec.value, 10);
+        var useTaper = elTaper.checked;
+
+        valNew.textContent = newPerDay + " cards";
+        valDays.textContent = totalDays + " days";
+        valLapse.textContent = lapsePct + "%";
+        valSec.textContent = secPerCard + " sec";
+
+        var series = simulateLoad(newPerDay, totalDays, lapsePct, secPerCard, useTaper);
+
+        var peak = series[0];
+        var sumTotal = 0;
+        var sumAdded = 0;
+        var sumMin = 0;
+
+        for (var i = 0; i < series.length; i++) {
+          var row = series[i];
+          sumTotal += row.total;
+          sumAdded += row.added;
+          sumMin += row.minutes;
+          if (row.total > peak.total) peak = row;
+        }
+
+        var avgMin = Math.round(sumMin / series.length);
+        var last = series[series.length - 1];
+
+        kpiPeakCards.textContent = peak.total + " cards";
+        kpiPeakDay.textContent = "Reached on Day " + peak.day;
+        kpiPeakMin.textContent = peak.minutes + " min";
+        kpiAvgMin.textContent = "Average: " + avgMin + " min/day";
+        kpiTotalDeck.textContent = sumAdded.toLocaleString() + " cards";
+        kpiTotalReps.textContent = sumTotal.toLocaleString() + " total reps";
+        kpiFinalDay.textContent = last.total + " cards";
+        kpiFinalMin.textContent = last.minutes + " min on final evening";
+
+        if (peak.total >= 200 || peak.minutes >= 30) {
+          overloadBanner.style.display = "block";
+          overloadBanner.textContent =
+            "Burnout warning: peaking at " +
+            peak.total +
+            " cards (" +
+            peak.minutes +
+            " min/day) causes most students to skip days, creating a 500+ card backlog. Lower daily new cards to 15-20 or tighten card wording so lapse rate stays near 10-12%.";
+        } else {
+          overloadBanner.style.display = "none";
+        }
+
+        drawChart(series, peak.total);
+      }
+
+      function drawChart(series, maxTotal) {
+        var W = 880;
+        var H = 210;
+        var padL = 38;
+        var padR = 10;
+        var padT = 12;
+        var padB = 26;
+        var plotW = W - padL - padR;
+        var plotH = H - padT - padB;
+        var ceil = Math.max(40, Math.ceil(maxTotal / 25) * 25);
+
+        chartSvg.setAttribute("viewBox", "0 0 " + W + " " + H);
+        while (chartSvg.firstChild) chartSvg.removeChild(chartSvg.firstChild);
+
+        var ns = "http://www.w3.org/2000/svg";
+
+        for (var g = 0; g <= 4; g++) {
+          var val = Math.round((ceil * g) / 4);
+          var y = padT + plotH - (val / ceil) * plotH;
+
+          var line = document.createElementNS(ns, "line");
+          line.setAttribute("x1", String(padL));
+          line.setAttribute("x2", String(W - padR));
+          line.setAttribute("y1", String(y));
+          line.setAttribute("y2", String(y));
+          line.setAttribute("stroke", "#dedcd5");
+          line.setAttribute("stroke-width", "1");
+          chartSvg.appendChild(line);
+
+          var lbl = document.createElementNS(ns, "text");
+          lbl.setAttribute("x", String(padL - 6));
+          lbl.setAttribute("y", String(y + 4));
+          lbl.setAttribute("text-anchor", "end");
+          lbl.setAttribute("font-size", "11");
+          lbl.setAttribute("fill", "#76746e");
+          lbl.textContent = String(val);
+          chartSvg.appendChild(lbl);
+        }
+
+        var n = series.length;
+        var step = plotW / n;
+        var barW = Math.max(1.5, step * 0.76);
+
+        for (var i = 0; i < n; i++) {
+          var d = series[i];
+          var x = padL + i * step + (step - barW) / 2;
+
+          var hNew = (d.added / ceil) * plotH;
+          var hRev = (d.reviews / ceil) * plotH;
+          var hLap = (d.lapses / ceil) * plotH;
+
+          var yBase = padT + plotH;
+
+          var grp = document.createElementNS(ns, "g");
+
+          if (hNew > 0) {
+            var r1 = document.createElementNS(ns, "rect");
+            r1.setAttribute("x", x.toFixed(2));
+            r1.setAttribute("y", (yBase - hNew).toFixed(2));
+            r1.setAttribute("width", barW.toFixed(2));
+            r1.setAttribute("height", hNew.toFixed(2));
+            r1.setAttribute("fill", "#1d4ed8");
+            grp.appendChild(r1);
+          }
+
+          if (hRev > 0) {
+            var r2 = document.createElementNS(ns, "rect");
+            r2.setAttribute("x", x.toFixed(2));
+            r2.setAttribute("y", (yBase - hNew - hRev).toFixed(2));
+            r2.setAttribute("width", barW.toFixed(2));
+            r2.setAttribute("height", hRev.toFixed(2));
+            r2.setAttribute("fill", "#0f766e");
+            grp.appendChild(r2);
+          }
+
+          if (hLap > 0) {
+            var r3 = document.createElementNS(ns, "rect");
+            r3.setAttribute("x", x.toFixed(2));
+            r3.setAttribute("y", (yBase - hNew - hRev - hLap).toFixed(2));
+            r3.setAttribute("width", barW.toFixed(2));
+            r3.setAttribute("height", hLap.toFixed(2));
+            r3.setAttribute("fill", "#d97706");
+            grp.appendChild(r3);
+          }
+
+          var hit = document.createElementNS(ns, "rect");
+          hit.setAttribute("x", (padL + i * step).toFixed(2));
+          hit.setAttribute("y", String(padT));
+          hit.setAttribute("width", step.toFixed(2));
+          hit.setAttribute("height", String(plotH));
+          hit.setAttribute("fill", "transparent");
+          hit.style.cursor = "crosshair";
+          (function (item) {
+            hit.addEventListener("mouseenter", function () {
+              chartReadout.textContent =
+                "Day " +
+                item.day +
+                ": " +
+                item.total +
+                " cards (" +
+                item.added +
+                " new, " +
+                item.reviews +
+                " reviews, " +
+                item.lapses +
+                " lapses) · " +
+                item.minutes +
+                " min";
+            });
+          })(d);
+          grp.appendChild(hit);
+          chartSvg.appendChild(grp);
+
+          var tickEvery = n <= 30 ? 5 : n <= 90 ? 15 : 30;
+          if (d.day === 1 || d.day === n || d.day % tickEvery === 0) {
+            var xl = document.createElementNS(ns, "text");
+            xl.setAttribute("x", (x + barW / 2).toFixed(2));
+            xl.setAttribute("y", String(H - 6));
+            xl.setAttribute("text-anchor", "middle");
+            xl.setAttribute("font-size", "11");
+            xl.setAttribute("fill", "#76746e");
+            xl.textContent = "D" + d.day;
+            chartSvg.appendChild(xl);
+          }
+        }
+      }
+
+      [elNew, elDays, elLapse, elSec, elTaper].forEach(function (input) {
+        input.addEventListener("input", renderSimulation);
+        input.addEventListener("change", renderSimulation);
+      });
+
+      var presetBtns = document.querySelectorAll(".presets [data-new]");
+      for (var p = 0; p < presetBtns.length; p++) {
+        presetBtns[p].addEventListener("click", function () {
+          elNew.value = this.getAttribute("data-new");
+          elDays.value = this.getAttribute("data-days");
+          elLapse.value = this.getAttribute("data-lapse");
+          elSec.value = this.getAttribute("data-sec");
+          elTaper.checked = this.getAttribute("data-taper") === "true";
+          renderSimulation();
+        });
+      }
+
+      /* ── Plain-text to Anki TSV Converter ─────────────────────────────── */
+      var rawNotes = document.getElementById("rawNotes");
+      var deckTag = document.getElementById("deckTag");
+      var previewBody = document.getElementById("previewBody");
+      var cardCountLabel = document.getElementById("cardCountLabel");
+      var tsvStatus = document.getElementById("tsvStatus");
+
+      var SAMPLE_TEXT = [
+        "Osmosis :: Net movement of water molecules across a partially permeable membrane from a region of higher water potential to lower water potential.",
+        "Active transport :: Movement of particles against a concentration gradient using energy from cellular respiration and carrier proteins.",
+        "Q: Why does increasing temperature above an enzyme's optimum reduce reaction rate?",
+        "A: Thermal vibration breaks hydrogen and ionic bonds holding the tertiary structure, changing the shape of the active site so the substrate no longer fits (denaturation).",
+        "Q: State Faraday's law of electromagnetic induction.",
+        "A: The magnitude of induced electromotive force is directly proportional to the rate of change of magnetic flux linkage.",
+        "In a dynamic equilibrium, {{c1::forward and reverse reaction rates are equal}} and concentrations of reactants and products remain constant in a {{c2::closed system}}.",
+        "Price elasticity of demand formula - Percentage change in quantity demanded divided by percentage change in price."
+      ].join("\n\n");
+
+      function cleanField(str) {
+        return str.replace(/\t+/g, " ").replace(/\s+/g, " ").trim();
+      }
+
+      function parseCards(text) {
+        var lines = text.split(/\r?\n/);
+        var cards = [];
+        var pendingQ = null;
+
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i].trim();
+          if (!line) continue;
+          line = line.replace(/^[-*•]\s+/, "");
+
+          if (/^Q(uestion)?\s*:/i.test(line)) {
+            pendingQ = cleanField(line.replace(/^Q(uestion)?\s*:/i, ""));
+            continue;
+          }
+
+          if (/^A(nswer)?\s*:/i.test(line) && pendingQ) {
+            var ans = cleanField(line.replace(/^A(nswer)?\s*:/i, ""));
+            if (ans) {
+              cards.push({ type: "Basic", front: pendingQ, back: ans });
+            }
+            pendingQ = null;
+            continue;
+          }
+
+          pendingQ = null;
+
+          if (/\{\{c\d+::.+?\}\}/.test(line)) {
+            cards.push({ type: "Cloze", front: cleanField(line), back: "(Cloze deletion)" });
+            continue;
+          }
+
+          var sepIdx = line.indexOf("::");
+          if (sepIdx > 0) {
+            var f1 = cleanField(line.slice(0, sepIdx));
+            var b1 = cleanField(line.slice(sepIdx + 2));
+            if (f1 && b1) {
+              cards.push({ type: "Basic", front: f1, back: b1 });
+              continue;
+            }
+          }
+
+          var dashMatch = line.match(/^([^:]{2,80}?)\s-\s(.+)$/);
+          if (dashMatch) {
+            cards.push({
+              type: "Basic",
+              front: cleanField(dashMatch[1]),
+              back: cleanField(dashMatch[2])
+            });
+            continue;
+          }
+
+          var colonMatch = line.match(/^([^:]{2,70}):\s+(.+)$/);
+          if (colonMatch) {
+            cards.push({
+              type: "Basic",
+              front: cleanField(colonMatch[1]),
+              back: cleanField(colonMatch[2])
+            });
+          }
+        }
+        return cards;
+      }
+
+      function buildTsvString(cards, tag) {
+        var safeTag = cleanField(tag).replace(/\s+/g, "_");
+        var out = ["#separator:tab", "#html:false", "#tags column:3"];
+        for (var i = 0; i < cards.length; i++) {
+          var c = cards[i];
+          var backCol = c.type === "Cloze" ? "" : c.back;
+          out.push(c.front + "\t" + backCol + "\t" + safeTag);
+        }
+        return out.join("\n") + "\n";
+      }
+
+      function renderConverter() {
+        var cards = parseCards(rawNotes.value);
+        cardCountLabel.textContent = cards.length + (cards.length === 1 ? " card" : " cards");
+        while (previewBody.firstChild) previewBody.removeChild(previewBody.firstChild);
+
+        if (cards.length === 0) {
+          var trEmpty = document.createElement("tr");
+          var tdEmpty = document.createElement("td");
+          tdEmpty.colSpan = 3;
+          tdEmpty.style.color = "#76746e";
+          tdEmpty.textContent = "Paste lines on the left or load the sample set to preview parsed cards.";
+          trEmpty.appendChild(tdEmpty);
+          previewBody.appendChild(trEmpty);
+          return;
+        }
+
+        var seen = {};
+        var dupes = 0;
+
+        for (var i = 0; i < cards.length; i++) {
+          var c = cards[i];
+          var key = c.front.toLowerCase();
+          if (seen[key]) dupes++;
+          seen[key] = true;
+
+          var tr = document.createElement("tr");
+
+          var tdType = document.createElement("td");
+          var pill = document.createElement("span");
+          pill.className = "type-pill";
+          pill.textContent = c.type;
+          tdType.appendChild(pill);
+
+          var tdFront = document.createElement("td");
+          tdFront.textContent = c.front;
+
+          var tdBack = document.createElement("td");
+          tdBack.textContent = c.back;
+
+          tr.appendChild(tdType);
+          tr.appendChild(tdFront);
+          tr.appendChild(tdBack);
+          previewBody.appendChild(tr);
+        }
+
+        tsvStatus.textContent = dupes > 0 ? dupes + " duplicate front field detected." : "";
+      }
+
+      document.getElementById("loadSampleBtn").addEventListener("click", function () {
+        rawNotes.value = SAMPLE_TEXT;
+        renderConverter();
+        tsvStatus.textContent = "Loaded 6 sample science and economics cards.";
+      });
+
+      document.getElementById("clearInputBtn").addEventListener("click", function () {
+        rawNotes.value = "";
+        renderConverter();
+        tsvStatus.textContent = "";
+      });
+
+      rawNotes.addEventListener("input", renderConverter);
+
+      document.getElementById("downloadTsvBtn").addEventListener("click", function () {
+        var cards = parseCards(rawNotes.value);
+        if (cards.length === 0) {
+          tsvStatus.textContent = "Add at least one card before downloading.";
+          return;
+        }
+        var tsv = buildTsvString(cards, deckTag.value);
+        var blob = new Blob([tsv], { type: "text/tab-separated-values;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "anki-deck-" + cards.length + "-cards.tsv";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        tsvStatus.textContent = "Downloaded " + cards.length + " cards as .tsv.";
+      });
+
+      document.getElementById("copyTsvBtn").addEventListener("click", function () {
+        var cards = parseCards(rawNotes.value);
+        if (cards.length === 0) {
+          tsvStatus.textContent = "Add at least one card before copying.";
+          return;
+        }
+        var tsv = buildTsvString(cards, deckTag.value);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(tsv).then(function () {
+            tsvStatus.textContent = "Copied " + cards.length + " cards to clipboard.";
+          });
+        }
+      });
+
+      rawNotes.value = SAMPLE_TEXT;
+      renderSimulation();
+      renderConverter();
+    })();
+  </script>
+</body>
+</html>
